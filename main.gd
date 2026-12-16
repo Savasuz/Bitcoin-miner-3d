@@ -30,6 +30,8 @@ var energy_bar: ProgressBar
 var session_seconds: int = 0
 var best_power: int = 1
 var quality_high := true
+var language := 0
+var language_button: Button
 var scene_view: SubViewportContainer
 var orbit_camera: Camera3D
 var orbit_angle := 0.55
@@ -265,6 +267,14 @@ func _ready():
 		quality.text = "Grafika: HD" if quality_high else "Grafika: ECO"
 		for lamp in accent_lights:
 			lamp.visible = quality_high)
+	language_button = Button.new()
+	language_button.custom_minimum_size.y = 36
+	style_button(language_button, false)
+	box.add_child(language_button)
+	language_button.pressed.connect(func():
+		language = (language+1)%3
+		save_progress()
+		refresh())
 	var note = Label.new()
 	note.text = "Sinov rejimi: virtual SAT.\nHaqiqiy BTC to'lovlari ulanmagan."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -434,6 +444,10 @@ func show_stats():
 	dialog.popup_centered(Vector2i(400,240))
 
 func refresh():
+	language_button.text = ["Til: O‘zbekcha", "Language: English", "Язык: Русский"][language]
+	shop.text = ["Uskunalar", "Equipment", "Оборудование"][language]
+	mission.text = ["Topshiriqlar", "Missions", "Задания"][language]
+	start.text = (["Mining to‘xtatish", "Stop mining", "Остановить"][language] if running else ["Mining boshlash", "Start mining", "Начать майнинг"][language])
 	energy_bar.value = energy
 	energy_bar.tooltip_text = "Energiya / Energy"
 	for i in range(farm_slots.size()):
@@ -447,10 +461,10 @@ func refresh():
 	for lamp in accent_lights:
 		lamp.light_energy = 1.4 if running else 0.2
 	balance.text = "%d virtual SAT | LVL %d\n%d SAT/soniya" % [coins,level,(maxi(1, floori(power()/2.0)) if heat >= 80 else power()) if running else 0]
-	upgrade.text = "Kuchaytirish: %d SAT" % (50*level)
+	upgrade.text = ["Kuchaytirish: %d SAT", "Upgrade: %d SAT", "Улучшить: %d SAT"][language] % (50*level)
 	upgrade.disabled = coins < 50*level
 	bonus.disabled = last_bonus >= today()
-	bonus.text = "Kunlik bonus olindi" if bonus.disabled else "Kunlik bonus: 100 virtual SAT"
+	bonus.text = ["Kunlik bonus olindi", "Daily bonus claimed", "Бонус получен"][language] if bonus.disabled else ["Kunlik bonus: 100 virtual SAT", "Daily bonus: 100 virtual SAT", "Бонус: 100 virtual SAT"][language]
 func _process(delta):
 	if running:
 		for fan in fans:
@@ -473,6 +487,7 @@ func save_progress():
 	cfg.set_value("game", "session_seconds", session_seconds)
 	cfg.set_value("game", "best_power", best_power)
 	cfg.set_value("game", "energy", energy)
+	cfg.set_value("game", "language", language)
 	cfg.set_value("game", "cooling", cooling)
 	cfg.set_value("game", "mission_day", mission_day)
 	cfg.set_value("game", "mission_mined", mission_mined)
@@ -490,6 +505,7 @@ func load_progress():
 		session_seconds = maxi(0, int(cfg.get_value("game", "session_seconds", 0)))
 		best_power = maxi(1, int(cfg.get_value("game", "best_power", 1)))
 		energy = clampf(float(cfg.get_value("game", "energy", 100.0)),0,100)
+		language = clampi(int(cfg.get_value("game", "language", 0)),0,2)
 		cooling = maxi(0, int(cfg.get_value("game", "cooling", 0)))
 		mission_day = int(cfg.get_value("game", "mission_day", -1))
 		mission_mined = int(cfg.get_value("game", "mission_mined", 0))
