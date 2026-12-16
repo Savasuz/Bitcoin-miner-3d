@@ -35,6 +35,7 @@ var language_button: Button
 var stats_button: Button
 var disclaimer: Label
 var feedback: Label
+var brushed_texture: NoiseTexture2D
 var scene_view: SubViewportContainer
 var orbit_camera: Camera3D
 var orbit_angle := 0.55
@@ -44,6 +45,16 @@ var accent_lights: Array[OmniLight3D] = []
 func _ready():
 	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 	load_progress()
+	brushed_texture = NoiseTexture2D.new()
+	brushed_texture.width = 256
+	brushed_texture.height = 256
+	brushed_texture.seamless = true
+	var noise = FastNoiseLite.new()
+	noise.frequency = 0.12
+	brushed_texture.noise = noise
+	var gradient = Gradient.new()
+	gradient.colors = PackedColorArray([Color("#777777"), Color("#eeeeee")])
+	brushed_texture.color_ramp = gradient
 	var bg = ColorRect.new()
 	bg.color = Color("#10151f")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -152,6 +163,8 @@ func _ready():
 		mat.albedo_color = Color("#52647a")
 		mat.metallic = 0.7
 		mat.roughness = 0.35
+		mat.albedo_texture = brushed_texture
+		mat.uv1_scale = Vector3(2,12,1)
 		rig.material_override = mat
 		vp.add_child(rig)
 		rigs.append(rig)
@@ -311,6 +324,7 @@ func metal_material(tint: Color) -> StandardMaterial3D:
 	m.albedo_color = tint
 	m.metallic = 0.8
 	m.roughness = 0.42
+	m.albedo_texture = brushed_texture
 	return m
 
 func orbit_input(event: InputEvent):
