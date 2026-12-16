@@ -36,7 +36,7 @@ jobs:
           godot --headless --path . --quit-after 120
       - name: Export debug APK
         run: |
-          godot --headless --path . --export-pack Android build/game.pck
+          godot --headless --path . --export-pack Android build/game.zip
           python3 - <<'PY'
           import zipfile, os
           template=os.path.expanduser("~/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk")
@@ -45,11 +45,16 @@ jobs:
                   if item.filename.startswith("META-INF/") or item.filename == "assets/game.pck":
                       continue
                   dst.writestr(item,src.read(item.filename))
-              dst.write("build/game.pck","assets/game.pck",compress_type=zipfile.ZIP_STORED)
+              with zipfile.ZipFile("build/game.zip") as game:
+                  assert "project.binary" in game.namelist(), "Missing exported project.binary"
+                  for entry in game.infolist():
+                      if not entry.is_dir():
+                          dst.writestr("assets/"+entry.filename,game.read(entry),compress_type=zipfile.ZIP_STORED)
           PY
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --out build/BitcoinMiner.apk build/aligned.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify build/BitcoinMiner.apk
+          unzip -l build/BitcoinMiner.apk | grep "assets/project.binary"
       - uses: actions/upload-artifact@v4
         with:
           name: BitcoinMiner-debug
