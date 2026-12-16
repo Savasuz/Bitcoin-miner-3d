@@ -24,6 +24,9 @@ var farm_view: SubViewport
 var farm_slots: Array[Node3D] = []
 var sound: AudioStreamPlayer
 var muted := false
+var orbit_camera: Camera3D
+var orbit_angle := 0.55
+var orbit_distance := 8.0
 var rigs: Array[MeshInstance3D] = []
 var accent_lights: Array[OmniLight3D] = []
 func _ready():
@@ -78,6 +81,8 @@ func _ready():
 	camera.fov = 55
 	camera.look_at(Vector3(0,1,0))
 	camera.current = true
+	orbit_camera = camera
+	view.gui_input.connect(orbit_input)
 	var world = WorldEnvironment.new()
 	world.environment = Environment.new()
 	world.environment.background_mode = Environment.BG_COLOR
@@ -109,6 +114,20 @@ func _ready():
 		rig.material_override = mat
 		vp.add_child(rig)
 		rigs.append(rig)
+		for side in [-1,1]:
+			var rail = MeshInstance3D.new()
+			rail.mesh = BoxMesh.new()
+			rail.mesh.size = Vector3(0.09,2.08,0.9)
+			rail.position.x = side * 0.58
+			rail.material_override = metal_material(Color("#242b35"))
+			rig.add_child(rail)
+		for slot in range(12):
+			var vent = MeshInstance3D.new()
+			vent.mesh = BoxMesh.new()
+			vent.mesh.size = Vector3(0.035,0.045,0.65)
+			vent.position = Vector3(0.61,-0.8+slot*0.14,0)
+			vent.material_override = metal_material(Color("#10151c"))
+			rig.add_child(vent)
 		farm_slots.append(rig)
 		for k in range(5):
 			var strip = MeshInstance3D.new()
@@ -134,6 +153,14 @@ func _ready():
 			vp.add_child(fan)
 			fan.position = rig.position + Vector3(0,y-1,0.45)
 			farm_slots.append(fan)
+			var ring = MeshInstance3D.new()
+			ring.mesh = TorusMesh.new()
+			ring.mesh.inner_radius = 0.32
+			ring.mesh.outer_radius = 0.43
+			ring.rotation_degrees.x = 90
+			ring.position = Vector3(0,y-1,0.46)
+			ring.material_override = metal_material(Color("#171d27"))
+			rig.add_child(ring)
 			for j in range(4):
 				var blade = MeshInstance3D.new()
 				blade.mesh = BoxMesh.new()
@@ -202,6 +229,23 @@ func _ready():
 	timer.timeout.connect(tick)
 	timer.start()
 	refresh()
+func metal_material(tint: Color) -> StandardMaterial3D:
+	var m = StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.metallic = 0.8
+	m.roughness = 0.42
+	return m
+
+func orbit_input(event: InputEvent):
+	if event is InputEventScreenDrag or (event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+		orbit_angle -= event.relative.x * 0.008
+	elif event is InputEventMagnifyGesture:
+		orbit_distance = clampf(orbit_distance / event.factor, 4.5, 12.0)
+	else:
+		return
+	orbit_camera.position = Vector3(sin(orbit_angle)*orbit_distance,4.0,cos(orbit_angle)*orbit_distance-0.8)
+	orbit_camera.look_at(Vector3(0,1,-0.8))
+
 func style_button(button: Button, primary: bool):
 	var panel = StyleBoxFlat.new()
 	panel.bg_color = Color("#e8a52d") if primary else Color("#202c40")
