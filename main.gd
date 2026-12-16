@@ -47,13 +47,18 @@ func _ready():
 	bg.color = Color("#10151f")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	var scroll = ScrollContainer.new()
+	add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_left = 16
+	scroll.offset_right = -16
+	scroll.offset_top = 20
+	scroll.offset_bottom = -16
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var box = VBoxContainer.new()
-	add_child(box)
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 20
-	box.offset_right = -20
-	box.offset_top = 24
-	box.offset_bottom = -20
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
 	box.add_theme_constant_override("separation", 6)
 	var brand = Label.new()
 	brand.text = "₿"
@@ -87,7 +92,7 @@ func _ready():
 	progress.show_percentage = false
 	box.add_child(progress)
 	var view = SubViewportContainer.new()
-	view.custom_minimum_size = Vector2(0, 160)
+	view.custom_minimum_size = Vector2(0, 240)
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.stretch = true
 	scene_view = view
