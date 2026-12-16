@@ -27,6 +27,8 @@ var muted := false
 var energy: float = 100.0
 var battery: int = 0
 var energy_bar: ProgressBar
+var session_seconds: int = 0
+var best_power: int = 1
 var orbit_camera: Camera3D
 var orbit_angle := 0.55
 var orbit_distance := 8.0
@@ -340,11 +342,14 @@ func tick():
 		var earned = maxi(1, floori(power() / 2.0)) if heat >= 80 else power()
 		coins += earned
 		total_mined += earned
+		session_seconds += 1
+		best_power = maxi(best_power, earned)
 		mission_mined += earned
 		save_progress()
 	else:
 		heat = maxf(0, heat - 3 - cooling)
 		energy = minf(100, energy + 2 + battery*0.5)
+		save_progress()
 	refresh()
 
 func open_shop():
@@ -408,7 +413,7 @@ func improve():
 func show_stats():
 	var dialog = AcceptDialog.new()
 	dialog.title = "Mining statistikasi"
-	dialog.dialog_text = "Jami qazilgan: %d virtual SAT\nDaraja: %d\nUskuna quvvati: %d SAT/s\nYutuq: %s" % [total_mined, level, level, "Mining ustasi" if level >= 10 else ("Muhandis" if level >= 5 else "Boshlovchi")]
+	dialog.dialog_text = "Jami qazilgan: %d virtual SAT\nDaraja: %d\nUskuna quvvati: %d SAT/s\nRekord: %d SAT/s\nMining vaqti: %d daqiqa\nYutuq: %s" % [total_mined, level, power(), best_power, floori(session_seconds/60.0), "Mining ustasi" if level >= 10 else ("Muhandis" if level >= 5 else "Boshlovchi")]
 	add_child(dialog)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
@@ -451,6 +456,9 @@ func save_progress():
 	cfg.set_value("game", "total_mined", total_mined)
 	cfg.set_value("game", "equipment", equipment)
 	cfg.set_value("game", "battery", battery)
+	cfg.set_value("game", "session_seconds", session_seconds)
+	cfg.set_value("game", "best_power", best_power)
+	cfg.set_value("game", "energy", energy)
 	cfg.set_value("game", "cooling", cooling)
 	cfg.set_value("game", "mission_day", mission_day)
 	cfg.set_value("game", "mission_mined", mission_mined)
@@ -465,6 +473,9 @@ func load_progress():
 		total_mined = maxi(0, int(cfg.get_value("game", "total_mined", 0)))
 		equipment = maxi(0, int(cfg.get_value("game", "equipment", 0)))
 		battery = maxi(0, int(cfg.get_value("game", "battery", 0)))
+		session_seconds = maxi(0, int(cfg.get_value("game", "session_seconds", 0)))
+		best_power = maxi(1, int(cfg.get_value("game", "best_power", 1)))
+		energy = clampf(float(cfg.get_value("game", "energy", 100.0)),0,100)
 		cooling = maxi(0, int(cfg.get_value("game", "cooling", 0)))
 		mission_day = int(cfg.get_value("game", "mission_day", -1))
 		mission_mined = int(cfg.get_value("game", "mission_mined", 0))
