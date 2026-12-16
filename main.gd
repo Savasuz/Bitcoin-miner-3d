@@ -34,6 +34,7 @@ var language := 0
 var language_button: Button
 var stats_button: Button
 var disclaimer: Label
+var feedback: Label
 var scene_view: SubViewportContainer
 var orbit_camera: Camera3D
 var orbit_angle := 0.55
@@ -227,6 +228,10 @@ func _ready():
 	thermal = Label.new()
 	thermal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(thermal)
+	feedback = Label.new()
+	feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	feedback.modulate = Color("#ffce70")
+	box.add_child(feedback)
 	energy_bar = ProgressBar.new()
 	energy_bar.custom_minimum_size.y = 16
 	energy_bar.max_value = 100
@@ -397,6 +402,8 @@ func open_shop():
 		if coins >= cost:
 			coins -= cost
 			equipment += 1
+			feedback.text = "ASIC +1  /  +3 SAT/s"
+			play_feedback()
 			save_progress()
 			refresh()
 		d.queue_free())
@@ -406,6 +413,8 @@ func open_shop():
 			if coins >= price:
 				coins -= price
 				battery += 1
+				feedback.text = "Battery +1"
+				play_feedback()
 				save_progress()
 				refresh()
 		if action == "cool":
@@ -413,6 +422,8 @@ func open_shop():
 			if coins >= cost:
 				coins -= cost
 				cooling += 1
+				feedback.text = "Cooling +1"
+				play_feedback()
 				save_progress()
 				refresh()
 		d.queue_free())
@@ -440,6 +451,7 @@ func improve():
 	if coins >= 50*level:
 		coins -= 50*level
 		level += 1
+		feedback.text = "LEVEL UP  •  %d" % level
 		save_progress()
 		refresh()
 func show_stats():
