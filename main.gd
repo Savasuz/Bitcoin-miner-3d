@@ -24,6 +24,9 @@ var farm_view: SubViewport
 var farm_slots: Array[Node3D] = []
 var sound: AudioStreamPlayer
 var muted := false
+var energy: float = 100.0
+var battery: int = 0
+var energy_bar: ProgressBar
 var orbit_camera: Camera3D
 var orbit_angle := 0.55
 var orbit_distance := 8.0
@@ -210,6 +213,10 @@ func _ready():
 	thermal = Label.new()
 	thermal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(thermal)
+	energy_bar = ProgressBar.new()
+	energy_bar.custom_minimum_size.y = 16
+	energy_bar.max_value = 100
+	box.add_child(energy_bar)
 	var actions = HBoxContainer.new()
 	box.add_child(actions)
 	shop = Button.new()
@@ -323,6 +330,12 @@ func tick():
 		mission_mined = 0
 		mission_claimed = false
 	if running:
+		energy = maxf(0, energy - maxf(0.15,0.6 + equipment*0.12 - battery*0.1))
+		if energy <= 0:
+			running = false
+			start.text = "Mining boshlash"
+			refresh()
+			return
 		heat = clampf(heat + maxf(0.1, 1.5 + equipment * 0.2 - cooling * 0.5), 0, 100)
 		var earned = maxi(1, floori(power() / 2.0)) if heat >= 80 else power()
 		coins += earned
@@ -331,14 +344,16 @@ func tick():
 		save_progress()
 	else:
 		heat = maxf(0, heat - 3 - cooling)
+		energy = minf(100, energy + 2 + battery*0.5)
 	refresh()
 
 func open_shop():
 	var d = ConfirmationDialog.new()
 	d.title = "ASIC uskunalar do‘koni"
-	d.dialog_text = "ASIC moduli: +3 SAT/s\nNarxi: %d virtual SAT\nSovutish moduli: %d virtual SAT" % [150*(equipment+1), 100*(cooling+1)]
+	d.dialog_text = "ASIC moduli: +3 SAT/s\nNarxi: %d virtual SAT\nSovutish: %d SAT\nBatareya: %d SAT" % [150*(equipment+1), 100*(cooling+1), 120*(battery+1)]
 	d.ok_button_text = "ASIC olish"
-	d.add_button("Sovutish olish", true, "cool")
+	d.add_button("Sovutish", true, "cool")
+	d.add_button("Batareya", true, "battery")
 	add_child(d)
 	d.confirmed.connect(func():
 		var cost = 150*(equipment+1)
@@ -349,6 +364,13 @@ func open_shop():
 			refresh()
 		d.queue_free())
 	d.custom_action.connect(func(action):
+		if action == "battery":
+			var price = 120*(battery+1)
+			if coins >= price:
+				coins -= price
+				battery += 1
+				save_progress()
+				refresh()
 		if action == "cool":
 			var cost = 100*(cooling+1)
 			if coins >= cost:
@@ -393,6 +415,8 @@ func show_stats():
 	dialog.popup_centered(Vector2i(400,240))
 
 func refresh():
+	energy_bar.value = energy
+	energy_bar.tooltip_text = "Energiya / Energy"
 	for i in range(farm_slots.size()):
 		farm_slots[i].visible = floori(i/4.0) < mini(6,3+equipment)
 	thermal.text = "Harorat: %d%%  |  ASIC: %d  |  Sovutish: %d" % [int(heat),equipment,cooling]
@@ -426,6 +450,7 @@ func save_progress():
 	cfg.set_value("game", "coins", coins)
 	cfg.set_value("game", "total_mined", total_mined)
 	cfg.set_value("game", "equipment", equipment)
+	cfg.set_value("game", "battery", battery)
 	cfg.set_value("game", "cooling", cooling)
 	cfg.set_value("game", "mission_day", mission_day)
 	cfg.set_value("game", "mission_mined", mission_mined)
@@ -439,6 +464,7 @@ func load_progress():
 		coins = maxi(0, int(cfg.get_value("game", "coins", 0)))
 		total_mined = maxi(0, int(cfg.get_value("game", "total_mined", 0)))
 		equipment = maxi(0, int(cfg.get_value("game", "equipment", 0)))
+		battery = maxi(0, int(cfg.get_value("game", "battery", 0)))
 		cooling = maxi(0, int(cfg.get_value("game", "cooling", 0)))
 		mission_day = int(cfg.get_value("game", "mission_day", -1))
 		mission_mined = int(cfg.get_value("game", "mission_mined", 0))
