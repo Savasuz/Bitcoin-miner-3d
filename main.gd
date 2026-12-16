@@ -2,11 +2,14 @@ extends Control
 var coins: int = 0
 var level: int = 1
 var running := false
+var last_bonus: int = -1
+var bonus: Button
 var balance: Label
 var upgrade: Button
 var start: Button
 var fans: Array[Node3D] = []
 func _ready():
+	load_progress()
 	var bg = ColorRect.new()
 	bg.color = Color("#10151f")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -72,6 +75,10 @@ func _ready():
 	upgrade.custom_minimum_size.y = 60
 	box.add_child(upgrade)
 	upgrade.pressed.connect(improve)
+	bonus = Button.new()
+	bonus.custom_minimum_size.y = 52
+	box.add_child(bonus)
+	bonus.pressed.connect(claim_bonus)
 	var note = Label.new()
 	note.text = "Sinov rejimi: virtual SAT.\nHaqiqiy BTC to'lovlari ulanmagan."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -88,17 +95,42 @@ func toggle():
 func tick():
 	if running:
 		coins += level
+		save_progress()
 		refresh()
 func improve():
 	if coins >= 50*level:
 		coins -= 50*level
 		level += 1
+		save_progress()
 		refresh()
 func refresh():
 	balance.text = "%d virtual SAT | LVL %d" % [coins,level]
 	upgrade.text = "Kuchaytirish: %d SAT" % (50*level)
 	upgrade.disabled = coins < 50*level
+	bonus.disabled = last_bonus >= today()
+	bonus.text = "Kunlik bonus olindi" if bonus.disabled else "Kunlik bonus: 100 virtual SAT"
 func _process(delta):
 	if running:
 		for fan in fans:
 			fan.rotate_z(delta*8)
+
+func today() -> int:
+	return int(Time.get_unix_time_from_system() / 86400.0)
+func claim_bonus():
+	if last_bonus < today():
+		last_bonus = today()
+		coins += 100
+		save_progress()
+		refresh()
+func save_progress():
+	var cfg = ConfigFile.new()
+	cfg.set_value("game", "coins", coins)
+	cfg.set_value("game", "level", level)
+	cfg.set_value("game", "last_bonus", last_bonus)
+	cfg.save("user://progress.cfg")
+func load_progress():
+	var cfg = ConfigFile.new()
+	if cfg.load("user://progress.cfg") == OK:
+		coins = maxi(0, int(cfg.get_value("game", "coins", 0)))
+		level = clampi(int(cfg.get_value("game", "level", 1)), 1, 100000)
+		last_bonus = int(cfg.get_value("game", "last_bonus", -1))
