@@ -32,6 +32,8 @@ var best_power: int = 1
 var quality_high := true
 var language := 0
 var language_button: Button
+var stats_button: Button
+var disclaimer: Label
 var scene_view: SubViewportContainer
 var orbit_camera: Camera3D
 var orbit_angle := 0.55
@@ -239,7 +241,7 @@ func _ready():
 	style_button(mission, false)
 	actions.add_child(mission)
 	mission.pressed.connect(open_mission)
-	var stats_button = Button.new()
+	stats_button = Button.new()
 	stats_button.text = "Statistika va yutuqlar"
 	stats_button.custom_minimum_size.y = 48
 	style_button(stats_button, false)
@@ -276,6 +278,7 @@ func _ready():
 		save_progress()
 		refresh())
 	var note = Label.new()
+	disclaimer = note
 	note.text = "Sinov rejimi: virtual SAT.\nHaqiqiy BTC to'lovlari ulanmagan."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(note)
@@ -413,9 +416,9 @@ func open_shop():
 
 func open_mission():
 	var d = ConfirmationDialog.new()
-	d.title = "Kunlik topshiriq"
+	d.title = ["Kunlik topshiriq", "Daily mission", "Ежедневное задание"][language]
 	d.dialog_text = "500 virtual SAT qazib oling.\nNatija: %d / 500\nMukofot: 200 virtual SAT" % mission_mined
-	d.ok_button_text = "Mukofotni olish"
+	d.ok_button_text = ["Mukofotni olish", "Claim reward", "Получить награду"][language]
 	add_child(d)
 	d.get_ok_button().disabled = mission_claimed or mission_mined < 500
 	d.confirmed.connect(func():
@@ -444,6 +447,8 @@ func show_stats():
 	dialog.popup_centered(Vector2i(400,240))
 
 func refresh():
+	stats_button.text = ["Statistika va yutuqlar", "Stats and achievements", "Статистика и достижения"][language]
+	disclaimer.text = ["Sinov rejimi: virtual SAT.\nHaqiqiy BTC to‘lovlari ulanmagan.", "Simulation: virtual SAT.\nReal BTC payouts are not enabled.", "Симуляция: виртуальные SAT.\nВыплаты BTC не подключены."][language]
 	language_button.text = ["Til: O‘zbekcha", "Language: English", "Язык: Русский"][language]
 	shop.text = ["Uskunalar", "Equipment", "Оборудование"][language]
 	mission.text = ["Topshiriqlar", "Missions", "Задания"][language]
@@ -454,7 +459,7 @@ func refresh():
 		farm_slots[i].visible = floori(i/4.0) < mini(6,3+equipment)
 	thermal.text = "Harorat: %d%%  |  ASIC: %d  |  Sovutish: %d" % [int(heat),equipment,cooling]
 	thermal.modulate = Color("#ff795f") if heat >= 80 else Color("#a9c9e8")
-	status.text = "ONLINE  •  MINING FAOL" if running else "STANDBY  •  TAYYOR"
+	status.text = ["ONLINE • MINING FAOL", "ONLINE • MINING ACTIVE", "ONLINE • МАЙНИНГ"][language] if running else ["STANDBY • TAYYOR", "STANDBY • READY", "STANDBY • ГОТОВ"][language]
 	status.modulate = Color("#35d5a0") if running else Color("#a4b2c7")
 	progress.max_value = 50*level
 	progress.value = mini(coins,50*level)
