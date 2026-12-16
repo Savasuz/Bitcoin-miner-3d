@@ -8,6 +8,11 @@ var balance: Label
 var upgrade: Button
 var start: Button
 var fans: Array[Node3D] = []
+var status: Label
+var progress: ProgressBar
+var total_mined: int = 0
+var rigs: Array[MeshInstance3D] = []
+var accent_lights: Array[OmniLight3D] = []
 func _ready():
 	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 	load_progress()
@@ -29,10 +34,22 @@ func _ready():
 	title.add_theme_font_size_override("font_size", 30)
 	title.modulate = Color("#ffb42e")
 	box.add_child(title)
+	var subtitle = Label.new()
+	subtitle.text = "MINING FARM  /  SIMULATOR"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.modulate = Color("#8da5c5")
+	box.add_child(subtitle)
 	balance = Label.new()
 	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	balance.add_theme_font_size_override("font_size", 24)
 	box.add_child(balance)
+	status = Label.new()
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(status)
+	progress = ProgressBar.new()
+	progress.custom_minimum_size.y = 12
+	progress.show_percentage = false
+	box.add_child(progress)
 	var view = SubViewportContainer.new()
 	view.custom_minimum_size = Vector2(0, 300)
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -77,6 +94,25 @@ func _ready():
 		mat.roughness = 0.35
 		rig.material_override = mat
 		vp.add_child(rig)
+		rigs.append(rig)
+		for k in range(5):
+			var strip = MeshInstance3D.new()
+			strip.mesh = BoxMesh.new()
+			strip.mesh.size = Vector3(0.85,0.035,0.04)
+			strip.position = Vector3(0,0.12*k-0.25,0.42)
+			var glow = StandardMaterial3D.new()
+			glow.albedo_color = Color("#30d9a0")
+			glow.emission_enabled = true
+			glow.emission = Color("#30d9a0")
+			strip.material_override = glow
+			rig.add_child(strip)
+		var lamp = OmniLight3D.new()
+		lamp.position = rig.position + Vector3(0,0.6,0.8)
+		lamp.light_color = Color("#39c9a0")
+		lamp.light_energy = 0.5
+		lamp.omni_range = 2.0
+		vp.add_child(lamp)
+		accent_lights.append(lamp)
 		for y in [0.5,1.5]:
 			var fan = Node3D.new()
 			vp.add_child(fan)
@@ -104,6 +140,12 @@ func _ready():
 	style_button(bonus, false)
 	box.add_child(bonus)
 	bonus.pressed.connect(claim_bonus)
+	var stats_button = Button.new()
+	stats_button.text = "Statistika va yutuqlar"
+	stats_button.custom_minimum_size.y = 48
+	style_button(stats_button, false)
+	box.add_child(stats_button)
+	stats_button.pressed.connect(show_stats)
 	var note = Label.new()
 	note.text = "Sinov rejimi: virtual SAT.\nHaqiqiy BTC to'lovlari ulanmagan."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -129,6 +171,7 @@ func toggle():
 func tick():
 	if running:
 		coins += level
+		total_mined += level
 		save_progress()
 		refresh()
 func improve():
@@ -137,7 +180,22 @@ func improve():
 		level += 1
 		save_progress()
 		refresh()
+func show_stats():
+	var dialog = AcceptDialog.new()
+	dialog.title = "Mining statistikasi"
+	dialog.dialog_text = "Jami qazilgan: %d virtual SAT\nDaraja: %d\nUskuna quvvati: %d SAT/s\nYutuq: %s" % [total_mined, level, level, "Mining ustasi" if level >= 10 else ("Muhandis" if level >= 5 else "Boshlovchi")]
+	add_child(dialog)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(400,240))
+
 func refresh():
+	status.text = "ONLINE  •  MINING FAOL" if running else "STANDBY  •  TAYYOR"
+	status.modulate = Color("#35d5a0") if running else Color("#a4b2c7")
+	progress.max_value = 50*level
+	progress.value = mini(coins,50*level)
+	for lamp in accent_lights:
+		lamp.light_energy = 1.4 if running else 0.2
 	balance.text = "%d virtual SAT | LVL %d\n%d SAT/soniya" % [coins,level,level if running else 0]
 	upgrade.text = "Kuchaytirish: %d SAT" % (50*level)
 	upgrade.disabled = coins < 50*level
@@ -159,6 +217,7 @@ func claim_bonus():
 func save_progress():
 	var cfg = ConfigFile.new()
 	cfg.set_value("game", "coins", coins)
+	cfg.set_value("game", "total_mined", total_mined)
 	cfg.set_value("game", "level", level)
 	cfg.set_value("game", "last_bonus", last_bonus)
 	cfg.save("user://progress.cfg")
@@ -166,5 +225,6 @@ func load_progress():
 	var cfg = ConfigFile.new()
 	if cfg.load("user://progress.cfg") == OK:
 		coins = maxi(0, int(cfg.get_value("game", "coins", 0)))
+		total_mined = maxi(0, int(cfg.get_value("game", "total_mined", 0)))
 		level = clampi(int(cfg.get_value("game", "level", 1)), 1, 100000)
 		last_bonus = int(cfg.get_value("game", "last_bonus", -1))
