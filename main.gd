@@ -37,6 +37,7 @@ var disclaimer: Label
 var feedback: Label
 var brushed_texture: NoiseTexture2D
 var fan_audio: AudioStreamPlayer
+var wallet_button: Button
 var scene_view: SubViewportContainer
 var orbit_camera: Camera3D
 var orbit_angle := 0.55
@@ -294,6 +295,11 @@ func _ready():
 		quality.text = "Grafika: HD" if quality_high else "Grafika: ECO"
 		for lamp in accent_lights:
 			lamp.visible = quality_high)
+	wallet_button = Button.new()
+	wallet_button.custom_minimum_size.y = 42
+	style_button(wallet_button, false)
+	box.add_child(wallet_button)
+	wallet_button.pressed.connect(show_wallet)
 	language_button = Button.new()
 	language_button.custom_minimum_size.y = 36
 	style_button(language_button, false)
@@ -479,7 +485,17 @@ func show_stats():
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered(Vector2i(400,240))
 
+func show_wallet():
+	var d = AcceptDialog.new()
+	d.title = ["Virtual hamyon", "Virtual wallet", "Виртуальный кошелёк"][language]
+	d.dialog_text = ["Balans: %d virtual SAT\nHaqiqiy BTC: ulanmagan\nYechib olish mavjud emas.", "Balance: %d virtual SAT\nReal BTC: not connected\nWithdrawals unavailable.", "Баланс: %d virtual SAT\nРеальный BTC: не подключён\nВывод недоступен."][language] % coins
+	add_child(d)
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	d.popup_centered(Vector2i(400,220))
+
 func refresh():
+	wallet_button.text = ["Virtual hamyon", "Virtual wallet", "Виртуальный кошелёк"][language]
 	if is_instance_valid(fan_audio) and fan_audio.stream != null:
 		if running and not muted and not fan_audio.playing:
 			fan_audio.play()
