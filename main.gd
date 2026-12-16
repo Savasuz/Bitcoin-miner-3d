@@ -20,6 +20,10 @@ var mission_claimed: bool = false
 var shop: Button
 var mission: Button
 var thermal: Label
+var farm_view: SubViewport
+var farm_slots: Array[Node3D] = []
+var sound: AudioStreamPlayer
+var muted := false
 var rigs: Array[MeshInstance3D] = []
 var accent_lights: Array[OmniLight3D] = []
 func _ready():
@@ -67,9 +71,10 @@ func _ready():
 	var vp = SubViewport.new()
 	vp.size = Vector2i(440,300)
 	view.add_child(vp)
+	farm_view = vp
 	var camera = Camera3D.new()
 	vp.add_child(camera)
-	camera.position = Vector3(3.5,2.8,5.0)
+	camera.position = Vector3(4.8,4.0,7.5)
 	camera.fov = 55
 	camera.look_at(Vector3(0,1,0))
 	camera.current = true
@@ -92,11 +97,11 @@ func _ready():
 	var light = DirectionalLight3D.new()
 	vp.add_child(light)
 	light.rotation_degrees = Vector3(-45,-30,0)
-	for i in range(3):
+	for i in range(6):
 		var rig = MeshInstance3D.new()
 		rig.mesh = BoxMesh.new()
 		rig.mesh.size = Vector3(1.2,2,0.8)
-		rig.position = Vector3((i-1)*1.5,1,0)
+		rig.position = Vector3((i%3-1)*1.5,1,-2.0*floori(i/3.0))
 		var mat = StandardMaterial3D.new()
 		mat.albedo_color = Color("#52647a")
 		mat.metallic = 0.7
@@ -104,6 +109,7 @@ func _ready():
 		rig.material_override = mat
 		vp.add_child(rig)
 		rigs.append(rig)
+		farm_slots.append(rig)
 		for k in range(5):
 			var strip = MeshInstance3D.new()
 			strip.mesh = BoxMesh.new()
@@ -122,10 +128,12 @@ func _ready():
 		lamp.omni_range = 2.0
 		vp.add_child(lamp)
 		accent_lights.append(lamp)
+		farm_slots.append(lamp)
 		for y in [0.5,1.5]:
 			var fan = Node3D.new()
 			vp.add_child(fan)
-			fan.position = Vector3(rig.position.x,y,0.45)
+			fan.position = rig.position + Vector3(0,y-1,0.45)
+			farm_slots.append(fan)
 			for j in range(4):
 				var blade = MeshInstance3D.new()
 				blade.mesh = BoxMesh.new()
@@ -173,6 +181,17 @@ func _ready():
 	style_button(stats_button, false)
 	box.add_child(stats_button)
 	stats_button.pressed.connect(show_stats)
+	var audio_button = Button.new()
+	audio_button.text = "Ovoz: ON"
+	audio_button.custom_minimum_size.y = 40
+	style_button(audio_button, false)
+	box.add_child(audio_button)
+	audio_button.pressed.connect(func():
+		muted = not muted
+		audio_button.text = "Ovoz: OFF" if muted else "Ovoz: ON"
+		play_feedback())
+	sound = AudioStreamPlayer.new()
+	add_child(sound)
 	var note = Label.new()
 	note.text = "Sinov rejimi: virtual SAT.\nHaqiqiy BTC to'lovlari ulanmagan."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -191,7 +210,24 @@ func style_button(button: Button, primary: bool):
 	button.add_theme_font_size_override("font_size", 20)
 	button.add_theme_color_override("font_color", Color("#111827") if primary else Color("#f4e7ca"))
 
+func play_feedback():
+	if muted or not is_instance_valid(sound):
+		return
+	var wave = AudioStreamWAV.new()
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	wave.mix_rate = 22050
+	var samples = PackedByteArray()
+	samples.resize(4410)
+	for i in range(2205):
+		var envelope = 1.0 - float(i)/2205.0
+		var value = int(sin(TAU * 660.0 * i / 22050.0) * 3500 * envelope)
+		samples.encode_s16(i*2,value)
+	wave.data = samples
+	sound.stream = wave
+	sound.play()
+
 func toggle():
+	play_feedback()
 	running = not running
 	start.text = "Mining to'xtatish" if running else "Mining boshlash"
 	refresh()
@@ -205,7 +241,7 @@ func tick():
 		mission_claimed = false
 	if running:
 		heat = clampf(heat + maxf(0.1, 1.5 + equipment * 0.2 - cooling * 0.5), 0, 100)
-		var earned = maxi(1, power() / 2) if heat >= 80 else power()
+		var earned = maxi(1, floori(power() / 2.0)) if heat >= 80 else power()
 		coins += earned
 		total_mined += earned
 		mission_mined += earned
@@ -258,6 +294,7 @@ func open_mission():
 	d.canceled.connect(d.queue_free)
 	d.popup_centered(Vector2i(420,240))
 func improve():
+	play_feedback()
 	if coins >= 50*level:
 		coins -= 50*level
 		level += 1
@@ -273,6 +310,8 @@ func show_stats():
 	dialog.popup_centered(Vector2i(400,240))
 
 func refresh():
+	for i in range(farm_slots.size()):
+		farm_slots[i].visible = floori(i/4.0) < mini(6,3+equipment)
 	thermal.text = "Harorat: %d%%  |  ASIC: %d  |  Sovutish: %d" % [int(heat),equipment,cooling]
 	thermal.modulate = Color("#ff795f") if heat >= 80 else Color("#a9c9e8")
 	status.text = "ONLINE  •  MINING FAOL" if running else "STANDBY  •  TAYYOR"
