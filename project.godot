@@ -1,6 +1,10 @@
 config_version=5
 [application]
 config/name="Bitcoin Miner 3D"
+config/icon="res://icon.svg"
+boot_splash/image="res://icon.svg"
+boot_splash/bg_color=Color(0.063, 0.094, 0.153, 1)
+boot_splash/use_filter=true
 run/main_scene="res://main.tscn"
 [display]
 window/size/viewport_width=480
