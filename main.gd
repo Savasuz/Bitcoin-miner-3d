@@ -9,6 +9,7 @@ var upgrade: Button
 var start: Button
 var fans: Array[Node3D] = []
 func _ready():
+	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 	load_progress()
 	var bg = ColorRect.new()
 	bg.color = Color("#10151f")
@@ -20,6 +21,7 @@ func _ready():
 	box.offset_left = 20
 	box.offset_right = -20
 	box.offset_top = 24
+	box.offset_bottom = -20
 	box.add_theme_constant_override("separation", 14)
 	var title = Label.new()
 	title.text = "BITCOIN MINER 3D"
@@ -33,6 +35,7 @@ func _ready():
 	box.add_child(balance)
 	var view = SubViewportContainer.new()
 	view.custom_minimum_size = Vector2(0, 300)
+	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.stretch = true
 	box.add_child(view)
 	var vp = SubViewport.new()
@@ -40,9 +43,26 @@ func _ready():
 	view.add_child(vp)
 	var camera = Camera3D.new()
 	vp.add_child(camera)
-	camera.position = Vector3(5,4,7)
+	camera.position = Vector3(3.5,2.8,5.0)
+	camera.fov = 55
 	camera.look_at(Vector3(0,1,0))
 	camera.current = true
+	var world = WorldEnvironment.new()
+	world.environment = Environment.new()
+	world.environment.background_mode = Environment.BG_COLOR
+	world.environment.background_color = Color("#101827")
+	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world.environment.ambient_light_color = Color("#a9bce0")
+	world.environment.ambient_light_energy = 0.65
+	vp.add_child(world)
+	var floor_mesh = MeshInstance3D.new()
+	floor_mesh.mesh = BoxMesh.new()
+	floor_mesh.mesh.size = Vector3(8,0.15,5)
+	floor_mesh.position.y = -0.1
+	var floor_mat = StandardMaterial3D.new()
+	floor_mat.albedo_color = Color("#263449")
+	floor_mesh.material_override = floor_mat
+	vp.add_child(floor_mesh)
 	var light = DirectionalLight3D.new()
 	vp.add_child(light)
 	light.rotation_degrees = Vector3(-45,-30,0)
@@ -53,6 +73,8 @@ func _ready():
 		rig.position = Vector3((i-1)*1.5,1,0)
 		var mat = StandardMaterial3D.new()
 		mat.albedo_color = Color("#52647a")
+		mat.metallic = 0.7
+		mat.roughness = 0.35
 		rig.material_override = mat
 		vp.add_child(rig)
 		for y in [0.5,1.5]:
@@ -69,14 +91,17 @@ func _ready():
 	start = Button.new()
 	start.text = "Mining boshlash"
 	start.custom_minimum_size.y = 60
+	style_button(start, true)
 	box.add_child(start)
 	start.pressed.connect(toggle)
 	upgrade = Button.new()
 	upgrade.custom_minimum_size.y = 60
+	style_button(upgrade, false)
 	box.add_child(upgrade)
 	upgrade.pressed.connect(improve)
 	bonus = Button.new()
 	bonus.custom_minimum_size.y = 52
+	style_button(bonus, false)
 	box.add_child(bonus)
 	bonus.pressed.connect(claim_bonus)
 	var note = Label.new()
@@ -89,9 +114,18 @@ func _ready():
 	timer.timeout.connect(tick)
 	timer.start()
 	refresh()
+func style_button(button: Button, primary: bool):
+	var panel = StyleBoxFlat.new()
+	panel.bg_color = Color("#e8a52d") if primary else Color("#202c40")
+	panel.set_corner_radius_all(12)
+	button.add_theme_stylebox_override("normal", panel)
+	button.add_theme_font_size_override("font_size", 20)
+	button.add_theme_color_override("font_color", Color("#111827") if primary else Color("#f4e7ca"))
+
 func toggle():
 	running = not running
 	start.text = "Mining to'xtatish" if running else "Mining boshlash"
+	refresh()
 func tick():
 	if running:
 		coins += level
@@ -104,7 +138,7 @@ func improve():
 		save_progress()
 		refresh()
 func refresh():
-	balance.text = "%d virtual SAT | LVL %d" % [coins,level]
+	balance.text = "%d virtual SAT | LVL %d\n%d SAT/soniya" % [coins,level,level if running else 0]
 	upgrade.text = "Kuchaytirish: %d SAT" % (50*level)
 	upgrade.disabled = coins < 50*level
 	bonus.disabled = last_bonus >= today()
