@@ -23,6 +23,10 @@ jobs:
           unzip -q Godot_v4.4.1-stable_export_templates.tpz
           mkdir -p ~/.local/share/godot/export_templates
           mv templates ~/.local/share/godot/export_templates/4.4.1.stable
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: bitcoin-miner-debug-signing-v1
       - name: Configure Android
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
@@ -32,8 +36,10 @@ jobs:
       - name: Import and validate
         run: |
           ls -l ~/.local/share/godot/export_templates/4.4.1.stable/android*
-          godot --headless --editor --import --path . --quit
-          godot --headless --path . --quit-after 120
+          set -o pipefail
+          godot --headless --editor --import --path . --quit 2>&1 | tee build/import.log
+          godot --headless --path . --quit-after 120 2>&1 | tee build/runtime.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" build/import.log build/runtime.log; then exit 1; fi
       - name: Export debug APK
         run: |
           godot --headless --path . --export-pack Android build/game.zip
