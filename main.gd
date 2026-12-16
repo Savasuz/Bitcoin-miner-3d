@@ -29,6 +29,8 @@ var battery: int = 0
 var energy_bar: ProgressBar
 var session_seconds: int = 0
 var best_power: int = 1
+var quality_high := true
+var scene_view: SubViewportContainer
 var orbit_camera: Camera3D
 var orbit_angle := 0.55
 var orbit_distance := 8.0
@@ -48,7 +50,7 @@ func _ready():
 	box.offset_right = -20
 	box.offset_top = 24
 	box.offset_bottom = -20
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 6)
 	var brand = Label.new()
 	brand.text = "₿"
 	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -81,9 +83,10 @@ func _ready():
 	progress.show_percentage = false
 	box.add_child(progress)
 	var view = SubViewportContainer.new()
-	view.custom_minimum_size = Vector2(0, 210)
+	view.custom_minimum_size = Vector2(0, 160)
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.stretch = true
+	scene_view = view
 	box.add_child(view)
 	var vp = SubViewport.new()
 	vp.size = Vector2i(440,300)
@@ -251,6 +254,17 @@ func _ready():
 		play_feedback())
 	sound = AudioStreamPlayer.new()
 	add_child(sound)
+	var quality = Button.new()
+	quality.text = "Grafika: HD"
+	quality.custom_minimum_size.y = 38
+	style_button(quality, false)
+	box.add_child(quality)
+	quality.pressed.connect(func():
+		quality_high = not quality_high
+		scene_view.stretch_shrink = 1 if quality_high else 2
+		quality.text = "Grafika: HD" if quality_high else "Grafika: ECO"
+		for lamp in accent_lights:
+			lamp.visible = quality_high)
 	var note = Label.new()
 	note.text = "Sinov rejimi: virtual SAT.\nHaqiqiy BTC to'lovlari ulanmagan."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
