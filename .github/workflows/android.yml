@@ -35,15 +35,21 @@ jobs:
           godot --headless --editor --import --path . --quit
           godot --headless --path . --quit-after 120
       - name: Export debug APK
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
-          godot --headless --verbose --path . --export-debug Android build/BitcoinMiner.apk || {
-            cat ~/.config/godot/editor_settings-4.4.tres | grep -E "export/android|gd_resource" || true
-            exit 1
-          }
+          godot --headless --path . --export-pack Android build/game.pck
+          python3 - <<'PY'
+          import zipfile, os
+          template=os.path.expanduser("~/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk")
+          with zipfile.ZipFile(template) as src, zipfile.ZipFile("build/unsigned.apk","w") as dst:
+              for item in src.infolist():
+                  if item.filename.startswith("META-INF/") or item.filename == "assets/game.pck":
+                      continue
+                  dst.writestr(item,src.read(item.filename))
+              dst.write("build/game.pck","assets/game.pck",compress_type=zipfile.ZIP_STORED)
+          PY
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --out build/BitcoinMiner.apk build/aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify build/BitcoinMiner.apk
       - uses: actions/upload-artifact@v4
         with:
           name: BitcoinMiner-debug
