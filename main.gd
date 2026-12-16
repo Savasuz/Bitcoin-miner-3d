@@ -99,6 +99,20 @@ func _ready():
 	floor_mat.albedo_color = Color("#263449")
 	floor_mesh.material_override = floor_mat
 	vp.add_child(floor_mesh)
+	for i in range(9):
+		add_structure(vp, Vector3(i-4,0.005,-1), Vector3(0.025,0.02,5), Color("#46536a"))
+	for i in range(6):
+		add_structure(vp, Vector3(0,0.005,i-3), Vector3(8,0.02,0.025), Color("#46536a"))
+	add_structure(vp, Vector3(0,1.7,-3.4), Vector3(8,3.4,0.15), Color("#202b3b"))
+	for x in [-3.6,0.0,3.6]:
+		add_structure(vp, Vector3(x,1.7,-3.25), Vector3(0.12,3.4,0.15), Color("#52647a"))
+		var strip_light = OmniLight3D.new()
+		strip_light.position = Vector3(x,2.8,-2.9)
+		strip_light.light_color = Color("#ffb42e")
+		strip_light.light_energy = 1.1
+		strip_light.omni_range = 4.0
+		vp.add_child(strip_light)
+		add_structure(vp, Vector3(x,2.8,-3.12), Vector3(0.08,0.9,0.08), Color("#ffb42e"))
 	var light = DirectionalLight3D.new()
 	vp.add_child(light)
 	light.rotation_degrees = Vector3(-45,-30,0)
@@ -229,6 +243,14 @@ func _ready():
 	timer.timeout.connect(tick)
 	timer.start()
 	refresh()
+func add_structure(parent: Node, pos: Vector3, dimensions: Vector3, tint: Color):
+	var part = MeshInstance3D.new()
+	part.mesh = BoxMesh.new()
+	part.mesh.size = dimensions
+	part.position = pos
+	part.material_override = metal_material(tint)
+	parent.add_child(part)
+
 func metal_material(tint: Color) -> StandardMaterial3D:
 	var m = StandardMaterial3D.new()
 	m.albedo_color = tint
@@ -364,7 +386,7 @@ func refresh():
 	progress.value = mini(coins,50*level)
 	for lamp in accent_lights:
 		lamp.light_energy = 1.4 if running else 0.2
-	balance.text = "%d virtual SAT | LVL %d\n%d SAT/soniya" % [coins,level,power() if running else 0]
+	balance.text = "%d virtual SAT | LVL %d\n%d SAT/soniya" % [coins,level,(maxi(1, floori(power()/2.0)) if heat >= 80 else power()) if running else 0]
 	upgrade.text = "Kuchaytirish: %d SAT" % (50*level)
 	upgrade.disabled = coins < 50*level
 	bonus.disabled = last_bonus >= today()
