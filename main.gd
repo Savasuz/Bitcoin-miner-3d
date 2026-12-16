@@ -36,6 +36,7 @@ var stats_button: Button
 var disclaimer: Label
 var feedback: Label
 var brushed_texture: NoiseTexture2D
+var fan_audio: AudioStreamPlayer
 var scene_view: SubViewportContainer
 var orbit_camera: Camera3D
 var orbit_angle := 0.55
@@ -278,6 +279,7 @@ func _ready():
 	audio_button.pressed.connect(func():
 		muted = not muted
 		audio_button.text = "Ovoz: OFF" if muted else "Ovoz: ON"
+		refresh()
 		play_feedback())
 	sound = AudioStreamPlayer.new()
 	add_child(sound)
@@ -478,6 +480,11 @@ func show_stats():
 	dialog.popup_centered(Vector2i(400,240))
 
 func refresh():
+	if is_instance_valid(fan_audio) and fan_audio.stream != null:
+		if running and not muted and not fan_audio.playing:
+			fan_audio.play()
+		elif (not running or muted) and fan_audio.playing:
+			fan_audio.stop()
 	stats_button.text = ["Statistika va yutuqlar", "Stats and achievements", "Статистика и достижения"][language]
 	disclaimer.text = ["Sinov rejimi: virtual SAT.\nHaqiqiy BTC to‘lovlari ulanmagan.", "Simulation: virtual SAT.\nReal BTC payouts are not enabled.", "Симуляция: виртуальные SAT.\nВыплаты BTC не подключены."][language]
 	language_button.text = ["Til: O‘zbekcha", "Language: English", "Язык: Русский"][language]
