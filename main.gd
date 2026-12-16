@@ -43,7 +43,16 @@ func _ready():
 	box.offset_right = -20
 	box.offset_top = 24
 	box.offset_bottom = -20
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 8)
+	var brand = Label.new()
+	brand.text = "₿"
+	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	brand.add_theme_font_size_override("font_size", 42)
+	brand.modulate = Color("#ffb42e")
+	box.add_child(brand)
+	var pulse = create_tween().set_loops()
+	pulse.tween_property(brand,"modulate",Color("#ffe5a0"),1.2)
+	pulse.tween_property(brand,"modulate",Color("#ffb42e"),1.2)
 	var title = Label.new()
 	title.text = "BITCOIN MINER 3D"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -67,7 +76,7 @@ func _ready():
 	progress.show_percentage = false
 	box.add_child(progress)
 	var view = SubViewportContainer.new()
-	view.custom_minimum_size = Vector2(0, 300)
+	view.custom_minimum_size = Vector2(0, 210)
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.stretch = true
 	box.add_child(view)
@@ -272,7 +281,15 @@ func style_button(button: Button, primary: bool):
 	var panel = StyleBoxFlat.new()
 	panel.bg_color = Color("#e8a52d") if primary else Color("#202c40")
 	panel.set_corner_radius_all(12)
+	panel.border_color = Color("#e9b85d") if primary else Color("#42516a")
+	panel.set_border_width_all(1)
 	button.add_theme_stylebox_override("normal", panel)
+	var pressed_panel = panel.duplicate() as StyleBoxFlat
+	pressed_panel.bg_color = panel.bg_color.darkened(0.25)
+	button.add_theme_stylebox_override("pressed", pressed_panel)
+	var hover_panel = panel.duplicate() as StyleBoxFlat
+	hover_panel.bg_color = panel.bg_color.lightened(0.12)
+	button.add_theme_stylebox_override("hover", hover_panel)
 	button.add_theme_font_size_override("font_size", 20)
 	button.add_theme_color_override("font_color", Color("#111827") if primary else Color("#f4e7ca"))
 
