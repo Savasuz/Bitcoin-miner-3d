@@ -11,6 +11,15 @@ var fans: Array[Node3D] = []
 var status: Label
 var progress: ProgressBar
 var total_mined: int = 0
+var equipment: int = 0
+var cooling: int = 0
+var heat: float = 0.0
+var mission_day: int = -1
+var mission_mined: int = 0
+var mission_claimed: bool = false
+var shop: Button
+var mission: Button
+var thermal: Label
 var rigs: Array[MeshInstance3D] = []
 var accent_lights: Array[OmniLight3D] = []
 func _ready():
@@ -140,6 +149,24 @@ func _ready():
 	style_button(bonus, false)
 	box.add_child(bonus)
 	bonus.pressed.connect(claim_bonus)
+	thermal = Label.new()
+	thermal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(thermal)
+	var actions = HBoxContainer.new()
+	box.add_child(actions)
+	shop = Button.new()
+	shop.text = "Uskunalar"
+	shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop.custom_minimum_size.y = 48
+	style_button(shop, false)
+	actions.add_child(shop)
+	shop.pressed.connect(open_shop)
+	mission = Button.new()
+	mission.text = "Topshiriqlar"
+	mission.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	style_button(mission, false)
+	actions.add_child(mission)
+	mission.pressed.connect(open_mission)
 	var stats_button = Button.new()
 	stats_button.text = "Statistika va yutuqlar"
 	stats_button.custom_minimum_size.y = 48
@@ -168,12 +195,68 @@ func toggle():
 	running = not running
 	start.text = "Mining to'xtatish" if running else "Mining boshlash"
 	refresh()
+func power() -> int:
+	return level + equipment * 3
+
 func tick():
+	if mission_day != today():
+		mission_day = today()
+		mission_mined = 0
+		mission_claimed = false
 	if running:
-		coins += level
-		total_mined += level
+		heat = clampf(heat + maxf(0.1, 1.5 + equipment * 0.2 - cooling * 0.5), 0, 100)
+		var earned = maxi(1, power() / 2) if heat >= 80 else power()
+		coins += earned
+		total_mined += earned
+		mission_mined += earned
 		save_progress()
-		refresh()
+	else:
+		heat = maxf(0, heat - 3 - cooling)
+	refresh()
+
+func open_shop():
+	var d = ConfirmationDialog.new()
+	d.title = "ASIC uskunalar do‘koni"
+	d.dialog_text = "ASIC moduli: +3 SAT/s\nNarxi: %d virtual SAT\nSovutish moduli: %d virtual SAT" % [150*(equipment+1), 100*(cooling+1)]
+	d.ok_button_text = "ASIC olish"
+	d.add_button("Sovutish olish", true, "cool")
+	add_child(d)
+	d.confirmed.connect(func():
+		var cost = 150*(equipment+1)
+		if coins >= cost:
+			coins -= cost
+			equipment += 1
+			save_progress()
+			refresh()
+		d.queue_free())
+	d.custom_action.connect(func(action):
+		if action == "cool":
+			var cost = 100*(cooling+1)
+			if coins >= cost:
+				coins -= cost
+				cooling += 1
+				save_progress()
+				refresh()
+		d.queue_free())
+	d.canceled.connect(d.queue_free)
+	d.popup_centered(Vector2i(420,260))
+
+func open_mission():
+	var d = ConfirmationDialog.new()
+	d.title = "Kunlik topshiriq"
+	d.dialog_text = "500 virtual SAT qazib oling.\nNatija: %d / 500\nMukofot: 200 virtual SAT" % mission_mined
+	d.ok_button_text = "Mukofotni olish"
+	add_child(d)
+	d.get_ok_button().disabled = mission_claimed or mission_mined < 500
+	d.confirmed.connect(func():
+		if not mission_claimed and mission_mined >= 500:
+			mission_claimed = true
+			coins += 200
+			save_progress()
+			refresh()
+		d.queue_free())
+	d.canceled.connect(d.queue_free)
+	d.popup_centered(Vector2i(420,240))
 func improve():
 	if coins >= 50*level:
 		coins -= 50*level
@@ -190,13 +273,15 @@ func show_stats():
 	dialog.popup_centered(Vector2i(400,240))
 
 func refresh():
+	thermal.text = "Harorat: %d%%  |  ASIC: %d  |  Sovutish: %d" % [int(heat),equipment,cooling]
+	thermal.modulate = Color("#ff795f") if heat >= 80 else Color("#a9c9e8")
 	status.text = "ONLINE  •  MINING FAOL" if running else "STANDBY  •  TAYYOR"
 	status.modulate = Color("#35d5a0") if running else Color("#a4b2c7")
 	progress.max_value = 50*level
 	progress.value = mini(coins,50*level)
 	for lamp in accent_lights:
 		lamp.light_energy = 1.4 if running else 0.2
-	balance.text = "%d virtual SAT | LVL %d\n%d SAT/soniya" % [coins,level,level if running else 0]
+	balance.text = "%d virtual SAT | LVL %d\n%d SAT/soniya" % [coins,level,power() if running else 0]
 	upgrade.text = "Kuchaytirish: %d SAT" % (50*level)
 	upgrade.disabled = coins < 50*level
 	bonus.disabled = last_bonus >= today()
@@ -218,6 +303,11 @@ func save_progress():
 	var cfg = ConfigFile.new()
 	cfg.set_value("game", "coins", coins)
 	cfg.set_value("game", "total_mined", total_mined)
+	cfg.set_value("game", "equipment", equipment)
+	cfg.set_value("game", "cooling", cooling)
+	cfg.set_value("game", "mission_day", mission_day)
+	cfg.set_value("game", "mission_mined", mission_mined)
+	cfg.set_value("game", "mission_claimed", mission_claimed)
 	cfg.set_value("game", "level", level)
 	cfg.set_value("game", "last_bonus", last_bonus)
 	cfg.save("user://progress.cfg")
@@ -226,5 +316,10 @@ func load_progress():
 	if cfg.load("user://progress.cfg") == OK:
 		coins = maxi(0, int(cfg.get_value("game", "coins", 0)))
 		total_mined = maxi(0, int(cfg.get_value("game", "total_mined", 0)))
+		equipment = maxi(0, int(cfg.get_value("game", "equipment", 0)))
+		cooling = maxi(0, int(cfg.get_value("game", "cooling", 0)))
+		mission_day = int(cfg.get_value("game", "mission_day", -1))
+		mission_mined = int(cfg.get_value("game", "mission_mined", 0))
+		mission_claimed = bool(cfg.get_value("game", "mission_claimed", false))
 		level = clampi(int(cfg.get_value("game", "level", 1)), 1, 100000)
 		last_bonus = int(cfg.get_value("game", "last_bonus", -1))
